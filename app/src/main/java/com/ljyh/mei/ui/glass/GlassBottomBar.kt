@@ -390,11 +390,13 @@ fun <T> GlassBottomBar(
             pressProgressState,
             pressLayerBlock,
             appearance,
+            colors.isDark,
         ) {
             Modifier.navigationGlassBackground(
                 backdrop = backdrop,
                 shape = { Capsule() },
                 containerColor = containerColor,
+                isDark = colors.isDark,
                 pressProgressState = pressProgressState,
                 layerBlock = pressLayerBlock,
                 appearance = appearance,

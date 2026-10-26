@@ -38,6 +38,33 @@ class LyricMatchPolicyTest {
     private val wordTimed = "[00:01.00]<00:01.00>first<00:01.50>second"
 
     @Test
+    fun manualKeywordCanCorrectWrongTrackMetadata() {
+        val corrected = candidate(
+            LyricMatchSource.CLOUD_MUSIC, title = "Correct Title", artist = "Correct Artist",
+            durationMs = 260_000L, lyrics = plainLrc,
+        )
+        val query = request.copy(keyword = "Correct Title Correct Artist")
+        assertTrue(rankLyricMatches(query, listOf(corrected)).isEmpty())
+        val manual = rankLyricMatches(query.copy(manualSearch = true), listOf(corrected))
+        assertEquals(1, manual.size)
+        assertEquals(LyricMatchConfidence.LOW, manual.single().confidence)
+    }
+
+    @Test
+    fun manualSearchRanksReliableIdentityAheadOfWordTiming() {
+        val exact = candidate(LyricMatchSource.CLOUD_MUSIC, lyrics = plainLrc)
+        val otherVersion = candidate(LyricMatchSource.QQ_MUSIC, title = "Song (Live)", lyrics = wordTimed)
+        val matches = rankLyricMatches(request.copy(manualSearch = true), listOf(otherVersion, exact))
+        assertEquals(exact.id, matches.first().candidate.id)
+    }
+
+    @Test
+    fun repeatedSourceIdsOnlyProduceOneRow() {
+        val song = candidate(LyricMatchSource.CLOUD_MUSIC, lyrics = plainLrc)
+        assertEquals(1, rankLyricMatches(request, listOf(song, song)).size)
+    }
+
+    @Test
     fun titleScoringMatchesTheReferenceScale() {
         assertEquals(80, scoreLyricMatchTitle("Song", "Song"))
         assertEquals(68, scoreLyricMatchTitle("Song", "Song (Live)"))

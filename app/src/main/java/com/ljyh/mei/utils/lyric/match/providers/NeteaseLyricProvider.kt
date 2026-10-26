@@ -8,6 +8,7 @@ import com.ljyh.mei.utils.lyric.match.LyricMatchFormat
 import com.ljyh.mei.utils.lyric.match.LyricMatchRequest
 import com.ljyh.mei.utils.lyric.match.LyricMatchSource
 import com.ljyh.mei.utils.lyric.match.isExternalLyricDurationCompatible
+import kotlinx.coroutines.supervisorScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,26 +21,26 @@ class NeteaseLyricProvider @Inject constructor(
 
     override val source: LyricMatchSource = LyricMatchSource.CLOUD_MUSIC
 
-    override suspend fun search(request: LyricMatchRequest): List<LyricMatchCandidate> {
+    override suspend fun search(request: LyricMatchRequest): List<LyricMatchCandidate> = supervisorScope {
         val keyword = request.keyword.ifBlank { request.trackName }.trim()
-        if (keyword.isBlank()) return emptyList()
+        if (keyword.isBlank()) return@supervisorScope emptyList()
 
         val searchResult = searchRepository.search(keyword, type = 1, limit = 10)
         val songs = (searchResult as? Resource.Success)?.data?.result?.songs.orEmpty()
         val wantedDuration = request.durationMs
         val candidates = songs
             .filter { song ->
-                wantedDuration <= 0L || song.duration <= 0L ||
+                request.manualSearch || wantedDuration <= 0L || song.duration <= 0L ||
                     isExternalLyricDurationCompatible(wantedDuration, song.duration)
             }
-            .take(MAX_DETAIL_LOOKUPS)
+            .take(if (request.manualSearch) 8 else MAX_DETAIL_LOOKUPS)
 
-        return candidates.mapNotNull { song ->
+        fetchLyricDetails(candidates, request.manualSearch) { song ->
             val lyric = (playerRepository.getLyricV1(song.id.toString()) as? Resource.Success)
-                ?.data ?: return@mapNotNull null
+                ?.data ?: return@fetchLyricDetails null
             val yrc = lyric.yrc?.lyric?.takeIf { it.isNotBlank() }
             val lrc = lyric.lrc?.lyric?.takeIf { it.isNotBlank() }
-            val lyrics = yrc ?: lrc ?: return@mapNotNull null
+            val lyrics = yrc ?: lrc ?: return@fetchLyricDetails null
             val translation = lyric.ytlrc?.lyric?.takeIf { it.isNotBlank() }
                 ?: lyric.tlyric?.lyric?.takeIf { it.isNotBlank() }
             LyricMatchCandidate(

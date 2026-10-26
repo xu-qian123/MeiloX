@@ -38,6 +38,7 @@ fun rankLyricMatches(
     candidates: List<LyricMatchCandidate>,
 ): List<RankedLyricMatch> {
     return candidates.asSequence()
+        .distinctBy { it.source to it.id }
         .filter { it.lyrics.isNotBlank() }
         .filterNot { LyricTimelinePolicy.hasCollapsedTimedLyricTimeline(it.lyrics) }
         .mapNotNull { candidate ->
@@ -68,7 +69,7 @@ fun rankLyricMatches(
                 candidateArtist = candidate.artist,
                 durationCompatible = hasDurationSignal,
             ) || (canUseKeywordFallback && (keywordScore > 0 || titleScore >= 20))
-            if (!hasPlausibleIdentity) {
+            if (!hasPlausibleIdentity && !(request.manualSearch && keywordScore > 0)) {
                 return@mapNotNull null
             }
             val score = titleScore +
@@ -79,7 +80,7 @@ fun rankLyricMatches(
                 wordTimingScore +
                 keywordScore +
                 candidate.sourceScore.coerceIn(0, 20)
-            if (score < MIN_LYRIC_MATCH_SCORE) {
+            if (score < MIN_LYRIC_MATCH_SCORE && !(request.manualSearch && keywordScore > 0)) {
                 return@mapNotNull null
             }
             val confidence = when {
@@ -100,7 +101,11 @@ fun rankLyricMatches(
                 hasWordTiming = hasWordTiming,
             )
         }
-        .sortedWith(lyricMatchResultComparator(preferWordTimed = request.preferWordTimed))
+        .sortedWith(
+            if (request.manualSearch) compareByDescending<RankedLyricMatch> { it.confidence.rank }
+                .then(lyricMatchResultComparator(preferWordTimed = request.preferWordTimed))
+            else lyricMatchResultComparator(preferWordTimed = request.preferWordTimed)
+        )
         .toList()
 }
 

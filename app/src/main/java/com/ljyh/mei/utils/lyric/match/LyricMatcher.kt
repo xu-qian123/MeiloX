@@ -6,6 +6,10 @@ import com.ljyh.mei.utils.lyric.match.providers.LyricMatchSourceProvider
 import com.ljyh.mei.utils.lyric.match.providers.NeteaseLyricProvider
 import com.ljyh.mei.utils.lyric.match.providers.QqLyricProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -20,23 +24,39 @@ import javax.inject.Singleton
  * (AMLL first) and adopts the first HIGH-confidence word-timed candidate.
  */
 @Singleton
-class LyricMatcher @Inject constructor(
-    amllLyricProvider: AmllLyricProvider,
-    kugouLyricProvider: KugouLyricProvider,
-    neteaseLyricProvider: NeteaseLyricProvider,
-    qqLyricProvider: QqLyricProvider,
+class LyricMatcher internal constructor(
+    private val providers: Map<LyricMatchSource, LyricMatchSourceProvider>,
 ) {
-    private val providers: Map<LyricMatchSource, LyricMatchSourceProvider> =
+    @Inject
+    constructor(
+        amllLyricProvider: AmllLyricProvider,
+        kugouLyricProvider: KugouLyricProvider,
+        neteaseLyricProvider: NeteaseLyricProvider,
+        qqLyricProvider: QqLyricProvider,
+    ) : this(
         listOf(amllLyricProvider, kugouLyricProvider, neteaseLyricProvider, qqLyricProvider)
-            .associateBy { it.source }
+            .associateBy { it.source },
+    )
 
     // Providers also decode/decompress lyrics and score candidates after network
     // suspensions. Keep that work off the caller's (usually UI) thread.
-    suspend fun matchLyrics(request: LyricMatchRequest): List<RankedLyricMatch> = withContext(Dispatchers.Default) {
+    suspend fun matchLyrics(
+        request: LyricMatchRequest,
+        onResults: suspend (List<RankedLyricMatch>) -> Unit = {},
+    ): List<RankedLyricMatch> = withContext(Dispatchers.Default) {
         val candidates = mutableListOf<LyricMatchCandidate>()
-        for (source in manualLyricMatchSourceOrder) {
-            if (source !in request.sources) continue
-            candidates += searchSource(request, source)
+        val mutex = Mutex()
+        coroutineScope {
+            for (source in manualLyricMatchSourceOrder) {
+                if (source !in request.sources) continue
+                launch(Dispatchers.IO) {
+                    val found = searchSource(request, source)
+                    mutex.withLock {
+                        candidates += found
+                        if (found.isNotEmpty()) onResults(rankLyricMatches(request, candidates).take(MAX_RESULTS))
+                    }
+                }
+            }
         }
         rankLyricMatches(request, candidates).take(MAX_RESULTS)
     }

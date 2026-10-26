@@ -6,6 +6,7 @@ import com.ljyh.mei.utils.lyric.match.LyricMatchFormat
 import com.ljyh.mei.utils.lyric.match.LyricMatchRequest
 import com.ljyh.mei.utils.lyric.match.LyricMatchSource
 import com.ljyh.mei.utils.lyric.match.isExternalLyricDurationCompatible
+import kotlinx.coroutines.supervisorScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,20 +21,20 @@ class KugouLyricProvider @Inject constructor() : LyricMatchSourceProvider {
 
     override val source: LyricMatchSource = LyricMatchSource.KUGOU
 
-    override suspend fun search(request: LyricMatchRequest): List<LyricMatchCandidate> {
+    override suspend fun search(request: LyricMatchRequest): List<LyricMatchCandidate> = supervisorScope {
         val keyword = request.keyword.ifBlank { request.trackName }.trim()
-        if (keyword.isBlank()) return emptyList()
+        if (keyword.isBlank()) return@supervisorScope emptyList()
 
         val songs = client.searchSongs(keyword)
             .filter { song ->
-                request.durationMs <= 0L || song.durationMs <= 0L ||
+                request.manualSearch || request.durationMs <= 0L || song.durationMs <= 0L ||
                     isExternalLyricDurationCompatible(request.durationMs, song.durationMs)
             }
-            .take(MAX_DETAIL_LOOKUPS)
+            .take(if (request.manualSearch) 8 else MAX_DETAIL_LOOKUPS)
 
-        return songs.mapNotNull { song ->
-            val payload = client.getBestLyricPayload(song) ?: return@mapNotNull null
-            val lyrics = payload.lyrics.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        fetchLyricDetails(songs, request.manualSearch) { song ->
+            val payload = client.getBestLyricPayload(song) ?: return@fetchLyricDetails null
+            val lyrics = payload.lyrics.takeIf { it.isNotBlank() } ?: return@fetchLyricDetails null
             LyricMatchCandidate(
                 id = song.hash,
                 source = source,

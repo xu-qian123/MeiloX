@@ -248,6 +248,27 @@ fun LyricScreen(
                     val keepAliveZonePx = with(LocalDensity.current) { keepAliveZone.roundToPx() }
                     val lyricOffsetPx = with(LocalDensity.current) { 48.dp.roundToPx() }
                     var animatedPosition by remember(player) { mutableLongStateOf(0L) }
+                    LifecycleStartedEffect(player, expanded) {
+                        if (!expanded) return@LifecycleStartedEffect
+                        // Opt-in, bounded timing diagnostics; no lyric text or song metadata.
+                        val trace = if (android.util.Log.isLoggable("MeiloXLyricClock", android.util.Log.DEBUG)) StringBuilder() else null
+                        var samples = 0
+                        while (true) {
+                            withFrameNanos { frame ->
+                                val raw = player.currentPosition
+                                val position = currentPreview ?: raw
+                                animatedPosition = (position + currentLyricOffset).coerceAtLeast(0L)
+                                if (trace != null && samples < 240) {
+                                    trace.append(frame / 1_000_000).append(',').append(raw).append(',').append(player.activeDeck.currentPosition).append(';')
+                                    samples++
+                                    if (samples % 60 == 0) {
+                                        android.util.Log.i("MeiloXLyricClock", trace.toString())
+                                        trace.setLength(0)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     var placementGeneration by remember(player) { mutableIntStateOf(0) }
                     val lyricAlpha = remember(player) { Animatable(0f) }
                     val focusLineVisible by remember(listState, lines, keepAliveZonePx) {
@@ -319,7 +340,6 @@ fun LyricScreen(
                                             if (snap) {
                                                 // Reset cached per-line springs while transparent.
                                                 listState.scrollToItem(focusIndex)
-                                                animatedPosition = position
                                                 placementGeneration++
                                                 jumped = true
                                             } else {
@@ -345,7 +365,6 @@ fun LyricScreen(
                                         manualScroll.onPlaybackPositioned()
                                     }
                                 }
-                                animatedPosition = position
                                 if (initialPositionPending || jumped) {
                                     initialPositionPending = false
                                     // Keep the positioning frame hidden, then fade in while time

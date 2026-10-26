@@ -37,6 +37,8 @@ data class LyricMatchRequest(
     val durationMs: Long = 0L,
     val preferWordTimed: Boolean = true,
     val sources: Set<LyricMatchSource> = defaultLyricMatchSources(),
+    /** Manual queries may correct track metadata; automatic adoption keeps strict identity checks. */
+    val manualSearch: Boolean = false,
 )
 
 data class LyricMatchCandidate(

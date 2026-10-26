@@ -377,6 +377,7 @@ internal fun Modifier.navigationGlassBackground(
     backdrop: Backdrop,
     shape: () -> Shape,
     containerColor: Color,
+    isDark: Boolean,
     containerAlphaMultiplier: Float = 1.25f,
     surfaceOverlay: (DrawScope.() -> Unit)? = null,
     pressProgress: Float = 0f,
@@ -386,7 +387,10 @@ internal fun Modifier.navigationGlassBackground(
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
     appearance: GlassAppearance = GlassAppearance(),
 ): Modifier = this
-    .navigationGlassBoxShadow(shape, GlassBoxShadowAlpha, layerBlock)
+    .then(
+        if (isDark) Modifier.navigationGlassBoxShadow(shape, GlassBoxShadowAlpha, layerBlock)
+        else Modifier,
+    )
     .drawBackdrop(
         backdrop = if (sampleBackdrop && appearance.usesBackdrop) backdrop else emptyBackdrop(),
         shape = shape,
@@ -548,6 +552,7 @@ fun GlassSurface(
                 backdrop = surfaceBackdrop,
                 shape = shapeProvider,
                 containerColor = containerColor,
+                isDark = colors.isDark,
                 containerAlphaMultiplier = navigationSurfaceAlphaMultiplier,
                 surfaceOverlay = if (emphasis == GlassEmphasis.Prominent) {
                     {

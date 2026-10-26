@@ -6,6 +6,6 @@ import com.ljyh.mei.utils.lyric.match.RankedLyricMatch
 sealed interface LyricMatchUiState {
     data object Idle : LyricMatchUiState
     data object Loading : LyricMatchUiState
-    data class Success(val results: List<RankedLyricMatch>) : LyricMatchUiState
+    data class Success(val results: List<RankedLyricMatch>, val searching: Boolean = false) : LyricMatchUiState
     data class Error(val message: String) : LyricMatchUiState
 }

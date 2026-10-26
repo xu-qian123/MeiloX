@@ -7,6 +7,7 @@ import com.ljyh.mei.utils.lyric.match.LyricMatchCandidate
 import com.ljyh.mei.utils.lyric.match.LyricMatchFormat
 import com.ljyh.mei.utils.lyric.match.LyricMatchRequest
 import com.ljyh.mei.utils.lyric.match.LyricMatchSource
+import kotlinx.coroutines.supervisorScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,9 +19,9 @@ class QqLyricProvider @Inject constructor(
 
     override val source: LyricMatchSource = LyricMatchSource.QQ_MUSIC
 
-    override suspend fun search(request: LyricMatchRequest): List<LyricMatchCandidate> {
+    override suspend fun search(request: LyricMatchRequest): List<LyricMatchCandidate> = supervisorScope {
         val keyword = request.keyword.ifBlank { request.trackName }.trim()
-        if (keyword.isBlank()) return emptyList()
+        if (keyword.isBlank()) return@supervisorScope emptyList()
 
         val searchResult = playerRepository.searchNew(keyword)
         val songs = (searchResult as? Resource.Success)
@@ -28,11 +29,11 @@ class QqLyricProvider @Inject constructor(
         val wantedSeconds = request.durationMs / 1_000L
         val candidates = songs
             .filter { song ->
-                wantedSeconds <= 0L || kotlin.math.abs(song.interval - wantedSeconds) <= MAX_DURATION_DRIFT_SECONDS
+                request.manualSearch || wantedSeconds <= 0L || kotlin.math.abs(song.interval - wantedSeconds) <= MAX_DURATION_DRIFT_SECONDS
             }
-            .take(MAX_DETAIL_LOOKUPS)
+            .take(if (request.manualSearch) 8 else MAX_DETAIL_LOOKUPS)
 
-        return candidates.mapNotNull { song ->
+        fetchLyricDetails(candidates, request.manualSearch) { song ->
             val artist = song.singer.joinToString(", ") { it.name }
             val lyricResult = playerRepository.getLyricNew(
                 title = song.title,
@@ -40,9 +41,9 @@ class QqLyricProvider @Inject constructor(
                 artist = artist,
                 duration = song.interval,
                 id = song.id,
-            ) as? Resource.Success ?: return@mapNotNull null
+            ) as? Resource.Success ?: return@fetchLyricDetails null
             val data = lyricResult.data.musicMusichallSongPlayLyricInfoGetPlayLyricInfo?.data
-                ?: return@mapNotNull null
+                ?: return@fetchLyricDetails null
             val isQrc = data.qrcT != 0
             val decoded = runCatching {
                 data.copy(
@@ -51,7 +52,7 @@ class QqLyricProvider @Inject constructor(
                     roma = QRCUtils.decodeLyric(data.roma),
                 )
             }.getOrElse { data }
-            val lyrics = decoded.lyric.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val lyrics = decoded.lyric.takeIf { it.isNotBlank() } ?: return@fetchLyricDetails null
             LyricMatchCandidate(
                 id = song.id.toString(),
                 source = source,

@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -193,7 +194,8 @@ internal fun PlayerLyricsView(
 
     val currentTimeMs: () -> Int = currentPosition
 
-    val timeProvider = remember { currentPosition }
+    val latestPosition = rememberUpdatedState(currentPosition)
+    val timeProvider = remember { { latestPosition.value() } }
 
     val accompanimentToMainMap = remember(lyrics.lines) {
         val map = mutableMapOf<Int, Int>()
@@ -331,6 +333,17 @@ internal fun PlayerLyricsView(
                         items = lyrics.lines,
                         key = { index, line -> "${line.start}-${line.end}-$index" }
                     ) { index, line ->
+                        // Every kept-alive Canvas otherwise observes the global clock and redraws
+                        // its glyphs/blur on every frame, even long before or after it is sung.
+                        val lineTime = remember(line, effectiveEndTimes[index], timeProvider) {
+                            val earliestStart = if (line is KaraokeLine.MainKaraokeLine) {
+                                minOf(line.start, line.accompanimentLines?.minOfOrNull { it.start } ?: line.start)
+                            } else line.start
+                            derivedStateOf {
+                                lyricLineRenderTime(timeProvider(), earliestStart, effectiveEndTimes[index])
+                            }
+                        }
+                        val lineTimeProvider = remember(lineTime) { { lineTime.value } }
                         val isCurrentFocusLine = index in lyricsFocusState.allIndices
                         val isLineRtl =
                             when (line) {
@@ -429,7 +442,7 @@ internal fun PlayerLyricsView(
                                             ) {
                                                 KaraokeLineText(
                                                     line = line,
-                                                    currentTimeProvider = timeProvider,
+                                                    currentTimeProvider = lineTimeProvider,
                                                     normalLineTextStyle = stableNormalTextStyle,
                                                     accompanimentLineTextStyle = stableAccompanimentTextStyle,
                                                     phoneticTextStyle = stablePhoneticTextStyle,

@@ -230,6 +230,9 @@ class MusicService : MediaLibraryService(),
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
         val firstDeck = ExoPlayer.Builder(this)
+            // Media3 1.11.1 dynamic scheduling leaves currentPosition stale between
+            // wakeups (androidx/media#3286). Karaoke needs continuously updated time.
+            .experimentalSetDynamicSchedulingEnabled(false)
             //媒体源工厂
             .setMediaSourceFactory(baseMediaSourceFactory)
             //渲染器工厂
@@ -246,6 +249,8 @@ class MusicService : MediaLibraryService(),
             .setSeekForwardIncrementMs(5000)
             .build()
         val secondDeck = ExoPlayer.Builder(this)
+            // Keep the same timing policy after AutoMix promotes the standby deck.
+            .experimentalSetDynamicSchedulingEnabled(false)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(createDataSourceFactory())
                     .setLoadErrorHandlingPolicy(MusicLoadErrorHandlingPolicy()),

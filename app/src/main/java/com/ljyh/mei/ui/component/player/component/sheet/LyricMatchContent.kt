@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,7 +127,14 @@ internal fun ColumnScope.LyricMatchContent(
 
         is LyricMatchUiState.Success -> {
             val results = state.results
-            if (results.isEmpty()) {
+            if (state.searching) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            }
+            if (results.isEmpty() && state.searching) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = colors.accent)
+                }
+            } else if (results.isEmpty()) {
                 LyricMatchHint(stringResource(R.string.lyrics_match_empty))
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {

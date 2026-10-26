@@ -217,6 +217,7 @@ class PlayerViewModel @Inject constructor(
                 keyword = keyword.trim().ifBlank {
                     "${metadata.title} ${metadata.artists.firstOrNull()?.name.orEmpty()}".trim()
                 },
+                manualSearch = true,
                 trackName = metadata.title,
                 artistName = metadata.artists.joinToString(" / ") { it.name },
                 albumName = metadata.album.title,
@@ -225,7 +226,9 @@ class PlayerViewModel @Inject constructor(
                 sources = sources,
             )
             _lyricMatchState.value = try {
-                LyricMatchUiState.Success(lyricMatcher.matchLyrics(request))
+                LyricMatchUiState.Success(lyricMatcher.matchLyrics(request) { results ->
+                    _lyricMatchState.value = LyricMatchUiState.Success(results, searching = true)
+                })
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

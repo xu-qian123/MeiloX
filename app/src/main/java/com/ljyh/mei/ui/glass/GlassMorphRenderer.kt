@@ -232,6 +232,7 @@ internal fun rememberMorphingNavigationGlass(
     verticalTravel: Dp = 0.dp,
     morphProgress: () -> Float = { 0f },
 ): Modifier {
+    val isDark = LocalGlassColors.current.isDark
     val renderer = rememberGlassMorphRenderer(backdrop, active, if (lensSource) 8.dp else 2.dp)
     val view = LocalView.current
     if (!active) return Modifier
@@ -270,7 +271,7 @@ internal fun rememberMorphingNavigationGlass(
                     tintMultiplier = tintMultiplier,
                     refractionHeight = if (lensSource) 24.dp * press else 10.dp,
                     refractionAmount = if (lensSource) 28.dp * press else 24.dp,
-                    navigationOutline = !lensSource,
+                    navigationOutline = isDark && !lensSource,
                     sampleScale = sampleScale,
                 )
             }
