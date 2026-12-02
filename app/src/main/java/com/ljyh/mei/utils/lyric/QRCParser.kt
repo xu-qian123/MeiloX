@@ -116,13 +116,15 @@ object QRCParser : ILyricsParser {
             currentRoleState = nextState
 
             if (finalSyllables.isNotEmpty()) {
+                val lineStartTime = finalSyllables.minOf { it.start }.coerceAtLeast(0)
+                val lineEndTime = finalSyllables.maxOf { it.end }.coerceAtLeast(lineStartTime)
                 resultLines.add(
                     KaraokeLine.MainKaraokeLine(
                         syllables = finalSyllables,
                         translation = null, // 翻译统一在外层处理
                         alignment = alignment,
-                        start = finalSyllables.first().start,
-                        end = finalSyllables.last().end
+                        start = lineStartTime,
+                        end = lineEndTime
                     )
                 )
             }
@@ -137,12 +139,15 @@ object QRCParser : ILyricsParser {
         val syllables = parseSyllablesAndMergeColons(content, 0)
         if (syllables.isEmpty()) return null
 
+        val lineStartTime = syllables.minOf { it.start }.coerceAtLeast(0)
+        val lineEndTime = syllables.maxOf { it.end }.coerceAtLeast(lineStartTime)
+
         return KaraokeLine.AccompanimentKaraokeLine(
             syllables = syllables,
             translation = null,
             alignment = KaraokeAlignment.Unspecified,
-            start = syllables.first().start,
-            end = syllables.last().end
+            start = lineStartTime,
+            end = lineEndTime
         )
     }
 
@@ -181,11 +186,11 @@ private fun parseSyllablesAndMergeColons(
 
             if (next != null && (next.text == "：" || next.text == ":")) {
                 val nextStartTime = if (useAbsoluteTime) next.offset else baseStartTime + next.offset
-                val e = nextStartTime + next.duration
+                val e = (nextStartTime + next.duration).coerceAtLeast(startTime)
                 mergedSyllables.add(KaraokeSyllable(current.text + next.text, startTime, e))
                 i += 2
             } else {
-                val e = startTime + current.duration
+                val e = (startTime + current.duration).coerceAtLeast(startTime)
                 mergedSyllables.add(KaraokeSyllable(current.text, startTime, e))
                 i++
             }

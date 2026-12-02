@@ -37,6 +37,7 @@ fun PlayerTableControls(
     onPlaylistClick: () -> Unit
 ){
     val playModeValue by playerConnection.repeatMode.collectAsState()
+    val isFMMode by playerConnection.isFMMode.collectAsState()
     val playMode = remember(playModeValue) {
         PlayMode.fromInt(playModeValue) ?: PlayMode.REPEAT_MODE_ALL
     }
@@ -56,7 +57,7 @@ fun PlayerTableControls(
                 ) {
                     val systemName = when (playMode) {
                         PlayMode.REPEAT_MODE_ONE -> "repeat.1"
-                        PlayMode.REPEAT_MODE_ALL -> "repeat"
+                        PlayMode.REPEAT_MODE_ALL -> if (isFMMode) "infinity" else "repeat"
                         PlayMode.SHUFFLE_MODE_ALL -> "shuffle"
                     }
                     AnimatedContent(targetState = systemName, label = "PlayModeIcon") { target ->

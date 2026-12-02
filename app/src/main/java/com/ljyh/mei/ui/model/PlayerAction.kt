@@ -40,14 +40,6 @@ enum class PlayerAction(
             return toSettings(base + MORE)
         }
 
-        /** Fill spare slots on existing toolbars while respecting a full custom configuration. */
-        fun migrateMissingComments(settingString: String): String? {
-            val actions = fromSettings(settingString)
-            if (COMMENTS in actions || actions.size >= MAX_VISIBLE) return null
-            val index = actions.indexOf(MORE).takeIf { it >= 0 } ?: actions.size
-            return toSettings(actions.toMutableList().apply { add(index, COMMENTS) })
-        }
-
         val defaultActions = listOf(PLAY_MODE, QUEUE, LYRICS, COMMENTS, MORE)
     }
 }

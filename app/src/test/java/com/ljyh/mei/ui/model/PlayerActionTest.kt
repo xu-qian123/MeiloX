@@ -7,15 +7,11 @@ import org.junit.Test
 
 class PlayerActionTest {
     @Test
-    fun `comments are inserted before more and migration is idempotent`() {
-        val migrated = PlayerAction.migrateMissingComments("mode,queue,lyrics,more")
-        assertEquals("mode,queue,lyrics,comment,more", migrated)
-        assertNull(PlayerAction.migrateMissingComments(migrated!!))
-    }
-
-    @Test
-    fun `full custom toolbar keeps its selected actions`() {
-        assertNull(PlayerAction.migrateMissingComments("mode,queue,sleep,download,more"))
+    fun `removing comments persists in toolbar settings`() {
+        val selected = PlayerAction.defaultActions - PlayerAction.COMMENTS
+        val stored = PlayerAction.toSettings(selected)
+        assertEquals(selected, PlayerAction.fromSettings(stored))
+        assertNull(PlayerAction.migrateMissingMore(stored))
     }
 
     @Test
