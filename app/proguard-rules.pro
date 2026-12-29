@@ -102,6 +102,13 @@
 -keep class com.ljyh.mei.playback.PlaybackItemSnapshot { *; }
 -keep class com.ljyh.mei.playback.PlaybackArtistSnapshot { *; }
 
+# Raw/match lyric caches persist these models as JSON through Gson reflection.
+# Keep field and enum names stable across debug/release builds and app upgrades.
+-keep class com.ljyh.mei.utils.lyric.splayer.LyricMatchResult { *; }
+-keep class com.ljyh.mei.utils.lyric.splayer.LyricMatchExtra { *; }
+-keep class com.ljyh.mei.utils.lyric.splayer.LyricFormat { *; }
+-keep class com.ljyh.mei.utils.lyric.splayer.LyricPlatform { *; }
+
 -keepclasseswithmembernames class * {
     native <methods>;
 }

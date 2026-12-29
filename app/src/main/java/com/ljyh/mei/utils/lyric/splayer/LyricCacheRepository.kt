@@ -31,7 +31,15 @@ class LyricCacheRepository(
 
     suspend fun readRaw(platform: LyricPlatform, platformId: String): Pair<Long, LyricMatchResult>? {
         val row = runCatching { dao.getRaw(platform.wire, platformId) }.getOrNull() ?: return null
-        val result = runCatching { gson.fromJson(row.data, LyricMatchResult::class.java) }.getOrNull() ?: return null
+        val json = runCatching { com.google.gson.JsonParser.parseString(row.data).asJsonObject }.getOrNull() ?: return null
+        val platformNode = json.get("platform")
+        val formatNode = json.get("format")
+        val contentNode = json.get("content")
+        if (platformNode == null || platformNode.isJsonNull) return null
+        if (formatNode == null || formatNode.isJsonNull) return null
+        if (contentNode == null || !contentNode.isJsonPrimitive || contentNode.asString.isBlank()) return null
+        // R8-obfuscated or legacy/corrupt cache rows lack the stable schema keys; treat as a miss.
+        val result = runCatching { gson.fromJson(json, LyricMatchResult::class.java) }.getOrNull() ?: return null
         return row.fetchedAt to result
     }
 
