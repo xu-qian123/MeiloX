@@ -116,7 +116,9 @@ fun LyricScreen(
     onSecondaryLineModeOverrideChange: (LyricsSecondaryLineMode?) -> Unit = {},
     onClick: (LyricSource) -> Unit,
     controlsVisible: Boolean,
-    onToggleControls: (Boolean) -> Unit
+    onToggleControls: (Boolean) -> Unit,
+    controlsAutoHideKey: Int = 0,
+    suppressBottomOverlays: Boolean = false,
 ) {
     val context = LocalContext.current
     val sheet = LocalPlayerSheet.current
@@ -159,9 +161,10 @@ fun LyricScreen(
     // 拖动进度条时用预览位置驱动歌词，松手后由外层在进度追上时清空。
     val currentPreview by rememberUpdatedState(previewPositionMs)
 
-    LifecycleStartedEffect(controlsVisible, expanded) {
-        if (controlsVisible && expanded) {
-            delay(5000)
+    val isSeeking = previewPositionMs != null
+    LifecycleStartedEffect(controlsVisible, expanded, controlsAutoHideKey, isSeeking) {
+        if (controlsVisible && expanded && !isSeeking) {
+            delay(4_500)
             onToggleControls(false)
         }
     }
@@ -174,11 +177,8 @@ fun LyricScreen(
                     val delta = available.y
                     if (delta != 0f) {
                         manualScroll.onUserScroll(SystemClock.elapsedRealtime())
-                    }
-                    if (delta < -10) {
+                        // Manual lyric browsing never reveals controls; it dismisses them.
                         onToggleControls(false)
-                    } else if (delta > 10) {
-                        onToggleControls(true)
                     }
                 }
                 return Offset.Zero
@@ -189,10 +189,6 @@ fun LyricScreen(
     Column(
         modifier = modifier.fillMaxSize()
             .nestedScroll(nestedScrollConnection)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) { onToggleControls(true) }
     ) {
         // Bounds of the bottom-right source badge, in this box's coordinates. The
         // lower-half tap-to-toggle gesture runs on the Initial pass and consumes taps
@@ -207,31 +203,36 @@ fun LyricScreen(
                 .pointerInput(controlsVisible, onToggleControls) {
                     val badgeSlop = 12.dp.toPx()
                     awaitEachGesture {
+                        // Main pass runs child -> parent: taps consumed by lyric lines,
+                        // the source badge or the secondary-line pill must not toggle chrome.
                         val down = awaitFirstDown(
                             requireUnconsumed = false,
-                            pass = PointerEventPass.Initial,
+                            pass = PointerEventPass.Main,
                         )
-                        val lowerHalf = down.position.y >= size.height / 2f
                         val inBadge = badgeBounds?.inflate(badgeSlop)?.contains(down.position) == true
                         val inSecondaryPill =
                             secondaryPillBounds?.inflate(badgeSlop)?.contains(down.position) == true
                         var moved = false
                         var released = false
-                        var pressed = true
-                        while (pressed && !released) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        var consumed = down.isConsumed
+                        var valid = true
+                        while (!released) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                valid = false
+                                break
+                            }
+                            if (change.isConsumed) consumed = true
                             if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                                 moved = true
                             }
-                            if (change.changedToUpIgnoreConsumed()) {
+                            if (change.changedToUpIgnoreConsumed() || !change.pressed) {
                                 released = true
-                                if (lowerHalf && !moved && !inBadge && !inSecondaryPill) {
-                                    change.consume()
-                                    onToggleControls(!controlsVisible)
-                                }
                             }
-                            pressed = event.changes.any { it.pressed }
+                        }
+                        if (valid && !moved && !consumed && !inBadge && !inSecondaryPill) {
+                            onToggleControls(!controlsVisible)
                         }
                     }
                 }
@@ -390,7 +391,6 @@ fun LyricScreen(
                             onLineClicked = { line ->
                                 manualScroll.onLineSelected()
                                 playerConnection.player.seekTo((line.start.toLong() - currentLyricOffset).coerceAtLeast(0L))
-                                onToggleControls(true)
                             },
                             onLinePressed = { line ->
                                 val result = when (line) {
@@ -438,16 +438,18 @@ fun LyricScreen(
                     }
                 }
 
-                LyricSourceBadge(
-                    source = lyricData.source,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding( bottom = 8.dp)
-                        .onGloballyPositioned { badgeBounds = it.boundsInParent() },
-                    onClick = onClick,
-                )
+                if (!suppressBottomOverlays) {
+                    LyricSourceBadge(
+                        source = lyricData.source,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding( bottom = 8.dp)
+                            .onGloballyPositioned { badgeBounds = it.boundsInParent() },
+                        onClick = onClick,
+                    )
+                }
 
-                if (hasTranslation || hasPhonetic) {
+                if ((hasTranslation || hasPhonetic) && !suppressBottomOverlays) {
                     LyricSecondaryLinePill(
                         mode = secondaryLineMode,
                         hasTranslation = hasTranslation,
@@ -572,6 +574,7 @@ private fun LyricSourceBadge(
         LyricSource.AM -> R.string.lyrics_match_source_amll
         LyricSource.Kugou -> R.string.lyrics_match_source_kugou
         LyricSource.Custom -> R.string.lyrics_source_custom
+        LyricSource.Local -> R.string.lyrics_source_local
         LyricSource.Loading -> R.string.lyrics_source_loading
         LyricSource.Empty -> R.string.lyrics_source_unknown
     })
@@ -597,6 +600,7 @@ private fun LyricSourceBadge(
                 tint = Color.White.copy(alpha = .9f),
             )
             LyricSource.Kugou -> Text("K", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            LyricSource.Local -> SfIcon("quote.bubble", contentDescription = null, size = 20.dp, tint = Color.White.copy(alpha = .9f))
             else -> SfIcon(
                 when (source) {
                     LyricSource.Custom -> "square.and.pencil"

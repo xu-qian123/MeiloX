@@ -54,6 +54,8 @@
 - [MeloX](https://github.com/youshen2/MeloX)：iOS 版参考实现与产品方向；
 - [amll-ttml-db](https://github.com/Steve-xmh/amll-ttml-db)：高质量逐字歌词数据；
 - [accompanist-lyrics-ui](https://github.com/6xingyv/accompanist-lyrics-ui)：歌词模型与渲染组件；
+- [SPlayer-Next](https://github.com/SPlayer-Dev/SPlayer-Next)：歌词加载、匹配、校验、缓存与 AMLL TTML 升级逻辑参考；
+- [lyric-kit](https://github.com/SPlayer-Dev/lyric-kit)：歌词比较与匹配规则参考；
 - [Lyricon](https://github.com/tomakino/lyricon)：词幕 Provider SDK；
 - [SuperLyricApi](https://github.com/HChenX/SuperLyricApi)：歌词共享 SDK；
 - [AndroidLiquidGlass / Backdrop](https://github.com/Kyant0/AndroidLiquidGlass)：Compose Multiplatform 流体玻璃效果。

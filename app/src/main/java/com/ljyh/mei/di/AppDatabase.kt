@@ -14,6 +14,10 @@ import com.ljyh.mei.data.model.room.CacheColor
 import com.ljyh.mei.data.model.room.CachedLyric
 import com.ljyh.mei.data.model.room.CustomLyric
 import com.ljyh.mei.data.model.room.DownloadTask
+import com.ljyh.mei.data.model.room.LyricCacheEntity
+import com.ljyh.mei.data.model.room.LyricManualMatchEntity
+import com.ljyh.mei.data.model.room.LyricMatchCacheEntity
+import com.ljyh.mei.data.model.room.LyricTtmlCacheEntity
 import com.ljyh.mei.data.model.room.Like
 import com.ljyh.mei.data.model.room.PlaybackHistory
 import com.ljyh.mei.data.model.room.PlaybackCount
@@ -28,6 +32,7 @@ import com.ljyh.mei.di.dao.CustomLyricDao
 import com.ljyh.mei.di.dao.DownloadDao
 import com.ljyh.mei.di.dao.HistoryDao
 import com.ljyh.mei.di.dao.LikeDao
+import com.ljyh.mei.di.dao.LyricCacheDao
 import com.ljyh.mei.di.dao.PlaylistDao
 import com.ljyh.mei.di.dao.PlaylistSongCrossRefDao
 import com.ljyh.mei.di.dao.QQSongDao
@@ -38,9 +43,10 @@ import com.ljyh.mei.di.dao.SongDao
         CacheColor::class, Song::class, Like::class, QQSong::class, Playlist::class,
         PlaybackHistory::class, AlbumEntity::class, ArtistEntity::class, AlbumArtistCrossRef::class,
         CachedLyric::class, DownloadTask::class, PlaylistSongCrossRef::class, PlaybackCount::class,
-        CustomLyric::class
+        CustomLyric::class, LyricCacheEntity::class, LyricMatchCacheEntity::class,
+        LyricManualMatchEntity::class, LyricTtmlCacheEntity::class
     ],
-    version = 20
+    version = 21
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -55,6 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
     abstract fun playlistSongCrossRefDao(): PlaylistSongCrossRefDao
     abstract fun customLyricDao(): CustomLyricDao
+    abstract fun lyricCacheDao(): LyricCacheDao
 
     companion object {
         val MIGRATION_8_9 = object : Migration(8, 9) {
@@ -198,6 +205,58 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS lyric_cache (
+                        platform TEXT NOT NULL,
+                        platform_id TEXT NOT NULL,
+                        data TEXT NOT NULL,
+                        fetched_at INTEGER NOT NULL,
+                        PRIMARY KEY(platform, platform_id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS lyric_match_cache (
+                        fingerprint TEXT NOT NULL,
+                        platform TEXT NOT NULL,
+                        platform_id TEXT NOT NULL,
+                        extra TEXT,
+                        matched_at INTEGER NOT NULL,
+                        PRIMARY KEY(fingerprint, platform)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS lyric_manual_match (
+                        track_key TEXT NOT NULL PRIMARY KEY,
+                        platform TEXT NOT NULL,
+                        platform_id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        artist TEXT NOT NULL,
+                        duration INTEGER,
+                        picked_at INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS lyric_ttml_cache (
+                        platform TEXT NOT NULL,
+                        id TEXT NOT NULL,
+                        content TEXT,
+                        fetched_at INTEGER NOT NULL,
+                        PRIMARY KEY(platform, id)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -207,7 +266,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "app_database"
-                ).addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
+                ).addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
                     .build()
                     .also { INSTANCE = it }
             }

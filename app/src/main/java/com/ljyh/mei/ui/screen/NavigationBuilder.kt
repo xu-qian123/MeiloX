@@ -38,6 +38,7 @@ import com.ljyh.mei.ui.screen.setting.GeneralSettings
 import com.ljyh.mei.ui.screen.setting.PlaySetting
 import com.ljyh.mei.ui.screen.setting.EqualizerSettings
 import com.ljyh.mei.ui.screen.setting.LyricsSettings
+import com.ljyh.mei.ui.screen.setting.LyricSourceSettings
 import com.ljyh.mei.ui.screen.setting.SettingScreen
 import com.ljyh.mei.ui.screen.log.LogScreen
 import com.ljyh.mei.ui.screen.comment.CommentScreen
@@ -178,6 +179,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable(Screen.LyricsSettings.route) {
         LyricsSettings()
+    }
+
+    composable(Screen.LyricSourceSettings.route) {
+        LyricSourceSettings()
     }
 
     composable(Screen.ContentSettings.route) {
@@ -395,6 +400,7 @@ fun navigationEntry(
         route == Screen.AppearanceSettings.route -> AppearanceSettings(scrollBehavior)
         route == Screen.GeneralSettings.route -> GeneralSettings()
         route == Screen.LyricsSettings.route -> LyricsSettings()
+        route == Screen.LyricSourceSettings.route -> LyricSourceSettings()
         route == Screen.ContentSettings.route -> ContentsSetting(scrollBehavior)
         route == Screen.PlaySettings.route -> PlaySetting(scrollBehavior)
         route == Screen.EqualizerSettings.route -> EqualizerSettings()

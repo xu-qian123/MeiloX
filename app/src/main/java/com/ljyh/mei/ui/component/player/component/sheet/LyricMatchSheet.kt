@@ -18,13 +18,12 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,14 +50,13 @@ import com.ljyh.mei.ui.glass.SfIcon
 import com.ljyh.mei.ui.glass.applyGlassDragScale
 import com.ljyh.mei.ui.liquidglass.InteractiveHighlight
 import com.ljyh.mei.utils.TimeUtils.formatDuration
-import com.ljyh.mei.utils.lyric.edit.sanitizeMatchedLyrics
-import com.ljyh.mei.utils.lyric.match.RankedLyricMatch
+import com.ljyh.mei.utils.lyric.splayer.LyricManualMatch
+import com.ljyh.mei.utils.lyric.splayer.LyricSearchCandidate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
- * Standalone multi-source lyric search sheet, opened from the lyrics page
- * source badge. Presentation follows the old QQ sheet (reference header +
- * plain list) with the matcher's source/confidence/word-timing tags; tapping a
- * candidate applies it immediately as the custom lyric.
+ * SPlayer-style manual lyric match sheet, opened from the lyrics page source badge.
  */
 @Composable
 fun LyricMatchSheet(
@@ -72,38 +70,46 @@ fun LyricMatchSheet(
 
     val saveScope = rememberCoroutineScope()
     var isSaving by remember { mutableStateOf(false) }
+    var manualMatch by remember(metadata.id) { mutableStateOf<LyricManualMatch?>(null) }
+    LaunchedEffect(metadata.id) {
+        manualMatch = runCatching { viewModel.getManualLyricMatch(metadata) }.getOrNull()
+    }
     val dismissSheet: () -> Unit = {
         if (!isSaving) {
             viewModel.clearLyricMatches()
             onDismiss()
         }
     }
-    val applyMatch: (RankedLyricMatch) -> Unit = apply@{ match ->
+    val applyMatch: (LyricSearchCandidate) -> Unit = apply@{ candidate ->
         if (isSaving) return@apply
-        val sanitized = sanitizeMatchedLyrics(
-            lyrics = match.candidate.lyrics,
-            translatedLyrics = match.candidate.translatedLyrics,
-            title = metadata.title,
-            artist = metadata.artists.joinToString(" ") { it.name },
-            album = metadata.album.title,
-        )
         isSaving = true
         saveScope.launch {
             try {
-                viewModel.saveCustomLyric(
-                    metadata = metadata,
-                    lyric = sanitized.lyrics.takeIf { it.isNotBlank() },
-                    translatedLyric = sanitized.translatedLyrics,
-                    matchedSource = match.candidate.source.name,
-                    matchedSongId = match.candidate.id,
-                )
+                viewModel.applyManualLyricMatch(metadata, candidate)
                 Toast.makeText(context, R.string.lyrics_match_applied, Toast.LENGTH_SHORT).show()
                 viewModel.clearLyricMatches()
                 onDismiss()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Toast.makeText(context, R.string.lyrics_editor_save_failed, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, R.string.lyrics_match_failed, Toast.LENGTH_LONG).show()
+            } finally {
+                isSaving = false
+            }
+        }
+    }
+    val clearMatch: () -> Unit = clear@{
+        if (isSaving) return@clear
+        isSaving = true
+        saveScope.launch {
+            try {
+                viewModel.clearManualLyricMatch(metadata)
+                viewModel.clearLyricMatches()
+                onDismiss()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.lyrics_match_failed, Toast.LENGTH_LONG).show()
             } finally {
                 isSaving = false
             }
@@ -119,8 +125,8 @@ fun LyricMatchSheet(
         modifier = Modifier.graphicsLayer {
             clip = false
             applyGlassDragScale(
-                pressProgress = interactiveHighlight.pressProgress,
                 offset = interactiveHighlight.offset,
+                pressProgress = interactiveHighlight.pressProgress,
             )
         },
     ) { dragHandleModifier ->
@@ -149,6 +155,11 @@ fun LyricMatchSheet(
                 IosSheetTopToolbar(
                     title = stringResource(R.string.lyrics_match_title),
                     actions = {
+                        if (manualMatch != null && !isSaving) {
+                            IosSheetTopToolbarButton(onClick = clearMatch) {
+                                SfIcon("arrow.counterclockwise", stringResource(R.string.lyrics_match_clear), size = 20.dp)
+                            }
+                        }
                         IosSheetTopToolbarButton(onClick = dismissSheet) {
                             SfIcon("xmark", stringResource(R.string.cancel), size = 20.dp)
                         }

@@ -16,12 +16,10 @@ import androidx.media3.common.util.UnstableApi
 import com.ljyh.mei.ui.component.player.OverlayState
 import com.ljyh.mei.ui.component.player.PlayerViewModel
 import com.ljyh.mei.ui.component.player.component.sheet.AlbumArtistBottomSheet
-import com.ljyh.mei.ui.component.player.component.sheet.LyricsEditorSheet
 import com.ljyh.mei.ui.component.player.component.sheet.LyricMatchSheet
 import com.ljyh.mei.ui.component.player.component.sheet.MoreActionsSheet
 import com.ljyh.mei.ui.component.player.component.sheet.PlayerActionSettingsSheet
 import com.ljyh.mei.ui.component.player.component.sheet.PlaylistBottomSheet
-import com.ljyh.mei.ui.component.player.component.sheet.QQMusicSelectSheet
 import com.ljyh.mei.ui.component.player.component.sheet.SleepTimerSheet
 import com.ljyh.mei.ui.component.player.component.sheet.SongInfoSheet
 import com.ljyh.mei.ui.component.player.state.PlayerStateContainer
@@ -103,29 +101,10 @@ fun CommonOverlayHandler(
         }
 
         is OverlayState.SongInfo -> {
-            val qqSongId by produceState<String?>(null, overlay.metadata.id) {
-                value = stateContainer.playerViewModel.getQQSongId(overlay.metadata.id)
-            }
             SongInfoSheet(
                 metadata = overlay.metadata,
-                qqSongId = qqSongId,
+                qqSongId = null,
                 onDismissRequest = { overlayHandler.dismiss() }
-            )
-        }
-
-        is OverlayState.QQMusicSelection -> {
-            QQMusicSelectSheet(
-                viewmodel = playerViewModel,
-                mediaMetadata = overlay.mediaMetadata,
-                onDismiss = { overlayHandler.dismiss() }
-            )
-        }
-
-        is OverlayState.LyricsEditor -> {
-            LyricsEditorSheet(
-                viewModel = playerViewModel,
-                metadata = overlay.mediaMetadata,
-                onDismiss = { overlayHandler.dismiss() },
             )
         }
 

@@ -2,7 +2,6 @@ package com.ljyh.mei.data.repository
 
 import com.ljyh.mei.data.model.Lyric
 import com.ljyh.mei.data.model.Tracks
-import com.ljyh.mei.data.model.AmllLyricSearchResult
 import com.ljyh.mei.data.model.api.GetIntelligence
 import com.ljyh.mei.data.model.api.GetLyric
 import com.ljyh.mei.data.model.api.GetLyricV1
@@ -145,118 +144,6 @@ class PlayerRepository(
                 like = like
             )
         )
-    }
-
-    private val amllClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
-
-    suspend fun getAMLLyric(id: String): Resource<String> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val url = "https://amlldb.bikonoo.com/ncm-lyrics/$id.ttml"
-                val request = Request.Builder().url(url).build()
-
-                val result = amllClient.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val lyricContent = response.body?.string()
-                        if (!lyricContent.isNullOrEmpty() && lyricContent != "歌词不存在") {
-                            Resource.Success(lyricContent)
-                        } else {
-                            Resource.Error("歌词不存在")
-                        }
-                    } else {
-                        if (response.code == 404) {
-                            Resource.Error("歌词不存在")
-                        } else {
-                            Resource.Error("请求失败，错误码: ${response.code}")
-                        }
-                    }
-                }
-                result
-            } catch (e: IOException) {
-                Resource.Error("网络异常，请检查你的网络连接")
-            }
-        }
-    }
-
-    /**
-     * 关键词搜索 AMLL TTML DB（多源匹配用）。
-     */
-    suspend fun searchAMLLLyrics(query: String): List<AmllLyricSearchResult> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val body = JSONObject()
-                    .put("query", query)
-                    .put("type", "title")
-                    .toString()
-                    .toRequestBody("application/json; charset=utf-8".toMediaType())
-                val request = Request.Builder()
-                    .url("https://amlldb.bikonoo.com/api/search-lyrics")
-                    .post(body)
-                    .build()
-                amllClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@withContext emptyList()
-                    parseAmllSearchResults(response.body?.string().orEmpty())
-                }
-            } catch (e: Exception) {
-                Timber.tag("PlayerRepository").w(e, "AMLL search failed")
-                emptyList()
-            }
-        }
-    }
-
-    /**
-     * 按文件名取 AMLL TTML 内容（多源匹配用）。
-     */
-    suspend fun getAMLLLyricRaw(file: String): String? {
-        return withContext(Dispatchers.IO) {
-            try {
-                val safeFile = file.trim()
-                    .takeIf { it.endsWith(".ttml") && '/' !in it }
-                    ?: return@withContext null
-                val request = Request.Builder()
-                    .url("https://amlldb.bikonoo.com/raw-lyrics/$safeFile")
-                    .build()
-                amllClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@withContext null
-                    response.body?.string()?.takeIf { it.isNotBlank() }
-                }
-            } catch (e: Exception) {
-                null
-            }
-        }
-    }
-
-    private fun parseAmllSearchResults(body: String): List<AmllLyricSearchResult> {
-        val array = JSONArray(body)
-        return buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val file = item.optString("file").takeIf { it.endsWith(".ttml") } ?: continue
-                add(
-                    AmllLyricSearchResult(
-                        file = file,
-                        title = item.optString("title"),
-                        titles = item.optStringArray("titles"),
-                        artist = item.optString("artist"),
-                        artists = item.optStringArray("artists"),
-                        albums = item.optStringArray("albums"),
-                    )
-                )
-            }
-        }
-    }
-
-    private fun JSONObject.optStringArray(name: String): List<String> {
-        val array = optJSONArray(name) ?: return emptyList()
-        return buildList {
-            for (index in 0 until array.length()) {
-                val value = array.optString(index).trim()
-                if (value.isNotBlank()) add(value)
-            }
-        }
     }
 
     suspend fun getRadio(): Resource<Radio>{

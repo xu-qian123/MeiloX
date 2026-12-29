@@ -19,8 +19,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -56,9 +59,12 @@ import com.ljyh.mei.ui.component.sheet.playerArtwork
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -127,6 +133,11 @@ fun AppleMusicPlayer(
     val lyricLine by remember { derivedStateOf { stateContainer.lyricLine } }
     val isLiked by stateContainer.isLiked
     val sheetExpanded by remember(state) { derivedStateOf { state.isExpanded } }
+
+    LaunchedEffect(showLyrics) {
+        stateContainer.controlsVisible = true
+        if (showLyrics) stateContainer.controlsAutoHideKey++
+    }
 
     val seekHaptic = rememberLyricSeekHapticFeedback(
         lyrics = lyricLine.lyricLine.lines,
@@ -311,6 +322,7 @@ fun AppleMusicPlayer(
                             },
                             controlsVisible = stateContainer.controlsVisible,
                             onToggleControls = { stateContainer.controlsVisible = it },
+                            controlsAutoHideKey = stateContainer.controlsAutoHideKey,
                         )
                         val spacerHeight by animateDpAsState(
                             targetValue = if (stateContainer.controlsVisible) bottomControlsHeightDp else 16.dp,
@@ -400,7 +412,19 @@ fun AppleMusicPlayer(
                         enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut()
                     ) {
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial,
+                                        )
+                                        stateContainer.controlsAutoHideKey++
+                                    }
+                                }
+                        ) {
 
                             val isTitleVisible = !showLyrics && (!isCompactHeight && !isLandscape)
 

@@ -22,6 +22,8 @@ data class Lyric(
     val tlyric: Tlyric?,
     @SerializedName("ytlrc")
     val ytlrc: Tlyric?,
+    @SerializedName("yromalrc")
+    val yromalrc: Tlyric? = null,
     @SerializedName("yrc")
     val yrc: Yrc?,
     @SerializedName("pureMusic")

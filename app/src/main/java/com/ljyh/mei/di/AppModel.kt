@@ -14,6 +14,7 @@ import com.ljyh.mei.di.repository.LocalPlaylistRepository
 import com.ljyh.mei.di.repository.PlaylistSongCrossRefRepository
 import com.ljyh.mei.di.repository.QQSongRepository
 import com.ljyh.mei.di.repository.SongRepository
+import com.ljyh.mei.utils.lyric.splayer.LyricCacheRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -72,6 +73,10 @@ object AppModule {
     @Provides @Singleton
     fun provideCustomLyricDao(db: AppDatabase): CustomLyricRepository =
         CustomLyricRepository(db.customLyricDao())
+
+    @Provides @Singleton
+    fun provideLyricCacheRepository(db: AppDatabase, gson: Gson): LyricCacheRepository =
+        LyricCacheRepository(db.lyricCacheDao(), gson)
 
     @Provides @Singleton
     fun provideFavoritesRepository(db: AppDatabase): FavoritesRepository =

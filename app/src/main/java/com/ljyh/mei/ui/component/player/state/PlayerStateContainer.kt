@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,7 +18,6 @@ import androidx.media3.common.util.UnstableApi
 import com.ljyh.mei.constants.DebugKey
 import com.ljyh.mei.data.model.MediaMetadata
 import com.ljyh.mei.data.model.metadata
-import com.ljyh.mei.data.model.qq.u.SearchResult
 import com.ljyh.mei.data.model.room.Playlist
 import com.ljyh.mei.data.network.Resource
 import com.ljyh.mei.playback.PlayerConnection
@@ -83,9 +83,6 @@ class PlayerStateContainer(
     lateinit var lyricOffsetMs: State<Long>
         internal set
 
-    lateinit var qqLyricSearch: State<Resource<SearchResult>>
-        internal set
-
     lateinit var checkSongLike: State<Resource<Boolean>>
         internal set
 
@@ -109,6 +106,9 @@ class PlayerStateContainer(
 
     var controlsVisible by mutableStateOf(true)
         internal set
+
+    /** Incremented on control-bar interaction to restart the auto-hide timer. */
+    var controlsAutoHideKey by mutableIntStateOf(0)
 
     fun reset() {
         sliderPosition = 0f
@@ -161,7 +161,6 @@ fun rememberPlayerStateContainer(
     container.isFMMode = playerConnection.isFMMode.collectAsStateWithLifecycle()
 
     container.lyricResult = playerViewModel.lyric.collectAsStateWithLifecycle()
-    container.qqLyricSearch = playerViewModel.searchResult.collectAsStateWithLifecycle()
     container.checkSongLike = playerViewModel.like.collectAsStateWithLifecycle()
     container.allPlaylist = playerViewModel.localPlaylists.collectAsStateWithLifecycle()
     container.myPlaylist = playerViewModel.myPlaylists.collectAsStateWithLifecycle()

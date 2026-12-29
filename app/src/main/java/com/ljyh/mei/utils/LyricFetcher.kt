@@ -45,13 +45,17 @@ object LyricFetcher {
 
     private fun fetchAMLL(songId: String): String? {
         return try {
-            val url = "https://amlldb.bikonoo.com/ncm-lyrics/$songId.ttml"
-            val request = Request.Builder().url(url).build()
+            val url = "https://api.amll.dev/v1/lyrics/get?ncmMusicId=${java.net.URLEncoder.encode(songId, "UTF-8")}"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "SPlayer-Next/1.2.1 (https://github.com/SPlayer-Dev/SPlayer-Next)")
+                .build()
             amllClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (!body.isNullOrBlank() && body != "歌词不存在") body else null
-                } else null
+                if (!response.isSuccessful) return null
+                val body = response.body?.string().orEmpty()
+                if (body.isBlank()) return null
+                val content = org.json.JSONObject(body).optJSONObject("data")?.optString("lyrics")
+                content?.takeIf { it.isNotBlank() }
             }
         } catch (e: Exception) {
             Timber.tag("LyricFetcher").w(e, "AMLL fetch failed for $songId")

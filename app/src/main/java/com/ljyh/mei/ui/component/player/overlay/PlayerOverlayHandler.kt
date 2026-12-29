@@ -98,20 +98,6 @@ class PlayerOverlayHandler(
     }
 
     /**
-     * 显示QQ音乐选择弹窗
-     */
-    fun showQQMusicSelection(mediaMetadata: MediaMetadata) {
-        _currentOverlay.value = OverlayState.QQMusicSelection(mediaMetadata)
-    }
-
-    /**
-     * 显示歌词编辑弹窗
-     */
-    fun showLyricsEditor(mediaMetadata: MediaMetadata) {
-        _currentOverlay.value = OverlayState.LyricsEditor(mediaMetadata)
-    }
-
-    /**
      * 显示多源歌词搜索弹窗
      */
     fun showLyricMatch(mediaMetadata: MediaMetadata) {
@@ -172,7 +158,7 @@ class PlayerOverlayHandler(
             }
             MoreAction.DELETE -> {
                 mediaMetadata?.let {
-                    stateContainer.playerViewModel.deleteSongById(it.id.toString())
+                    stateContainer.playerViewModel.clearCurrentManualLyricMatch(it)
                 }
             }
             MoreAction.VIEW_PLAYLIST -> {
@@ -186,7 +172,7 @@ class PlayerOverlayHandler(
                 enterFloatingLyricsPip(context, stateContainer.isPlaying.value)
             }
             MoreAction.EDIT_LYRICS -> {
-                mediaMetadata?.let { showLyricsEditor(it) }
+                mediaMetadata?.let { showLyricMatch(it) }
             }
             MoreAction.BOTTOM_ACTION -> {
                 showBottomAction()

@@ -275,7 +275,13 @@ private data class KugouKrcTimedLine(
     val durationMs: Long,
 )
 
-private fun extractKugouKrcTranslatedLyrics(krc: String): String? {
+internal fun extractKugouKrcTranslatedLyrics(krc: String): String? =
+    extractKugouKrcLanguageLrc(krc, preferredType = 1)
+
+internal fun extractKugouKrcRomaLyrics(krc: String): String? =
+    extractKugouKrcLanguageLrc(krc, preferredType = 2)
+
+private fun extractKugouKrcLanguageLrc(krc: String, preferredType: Int): String? {
     val timedLines = krc.lineSequence()
         .mapNotNull(::parseKugouKrcTimedLine)
         .toList()
@@ -293,7 +299,7 @@ private fun extractKugouKrcTranslatedLyrics(krc: String): String? {
     val content = JSONObject(languageJson).optJSONArray("content") ?: return null
     for (index in 0 until content.length()) {
         val language = content.optJSONObject(index) ?: continue
-        if (language.optInt("type", -1) != 1) {
+        if (language.optInt("type", -1) != preferredType) {
             continue
         }
         val lyricContent = language.optJSONArray("lyricContent") ?: continue

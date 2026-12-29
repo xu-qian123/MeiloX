@@ -14,9 +14,7 @@ import com.ljyh.mei.data.model.Tracks
 import com.ljyh.mei.data.model.UserPlaylist
 import com.ljyh.mei.data.model.api.CreatePlaylistResult
 import com.ljyh.mei.data.model.api.Intelligence
-import com.ljyh.mei.data.model.qq.u.SearchResult
 import com.ljyh.mei.data.model.room.Playlist
-import com.ljyh.mei.data.model.room.QQSong
 import com.ljyh.mei.data.model.weapi.Radio
 import com.ljyh.mei.data.network.Resource
 import com.ljyh.mei.data.repository.PlayerRepository
@@ -25,7 +23,6 @@ import com.ljyh.mei.data.repository.UserRepository
 import com.ljyh.mei.di.repository.LocalPlaylistRepository
 import com.ljyh.mei.di.repository.ColorRepository
 import com.ljyh.mei.di.repository.LikeRepository
-import com.ljyh.mei.di.repository.QQSongRepository
 import com.ljyh.mei.playback.MediaUriProvider
 import com.ljyh.mei.ui.model.LyricData
 import com.ljyh.mei.ui.model.LyricMatchUiState
@@ -37,9 +34,8 @@ import com.ljyh.mei.utils.playlistsForCurrentUser
 import com.ljyh.mei.utils.downloadQuality
 import com.ljyh.mei.data.network.safeApiCall
 import com.ljyh.mei.utils.lyric.LyricManager
-import com.ljyh.mei.utils.lyric.match.LyricMatchRequest
-import com.ljyh.mei.utils.lyric.match.LyricMatchSource
-import com.ljyh.mei.utils.lyric.match.LyricMatcher
+import com.ljyh.mei.utils.lyric.splayer.LyricCandidateSource
+import com.ljyh.mei.utils.lyric.splayer.LyricSearchCandidate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -63,17 +59,14 @@ import javax.inject.Inject
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val repository: PlayerRepository,
-    private val qqSongRepository: QQSongRepository,
     private val userRepository: UserRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
     private val playlistRepository: PlaylistRepository,
     private val likeRepository: LikeRepository,
     private val colorRepository: ColorRepository,
-    private val lyricMatcher: LyricMatcher,
     val lyricManager: LyricManager,
     private val mediaUriProvider: MediaUriProvider,
 ) : ViewModel() {
-    val searchResult: StateFlow<Resource<SearchResult>> = lyricManager.qqSearchResult
     val lyric: StateFlow<LyricData> = lyricManager.lyricData
 
     private val _like = MutableStateFlow<Resource<Boolean>>(Resource.Loading)
@@ -145,94 +138,34 @@ class PlayerViewModel @Inject constructor(
     }
 
 
-    private val _qqSong = MutableStateFlow<QQSong?>(null)
-    val qqSong: StateFlow<QQSong?> = _qqSong
-
-    fun searchQQSong(keyword: String) {
-        lyricManager.searchQQSong(keyword)
-    }
-
-    fun selectQQSong(
-        metadata: MediaMetadata,
-        song: SearchResult.Request.Data.Body.ItemSong,
-    ) {
-        lyricManager.selectQQSongForLyric(metadata, song)
-    }
-
-    fun insertSong(song: QQSong) {
-        viewModelScope.launch {
-            qqSongRepository.insertSong(song)
-        }
-    }
-
-    fun deleteSongById(id: String) {
-        viewModelScope.launch {
-            qqSongRepository.deleteSongById(id)
-            lyricManager.loadLyrics(mediaMetadata ?: return@launch, forceReload = true)
-        }
-    }
-
-    /** Saves user-edited lyrics for [metadata] and refreshes the timeline. */
-    suspend fun saveCustomLyric(
-        metadata: MediaMetadata,
-        lyric: String?,
-        translatedLyric: String?,
-        matchedSource: String? = null,
-        matchedSongId: String? = null,
-    ) {
-        lyricManager.saveCustomLyric(metadata, lyric, translatedLyric, matchedSource, matchedSongId)
-    }
-
-    /** Removes the custom lyric so the network lyrics are shown again. */
-    suspend fun clearCustomLyric(metadata: MediaMetadata) {
-        lyricManager.clearCustomLyric(metadata)
-    }
-
-    suspend fun getCustomLyric(metadata: MediaMetadata) = lyricManager.getCustomLyric(metadata)
-    suspend fun flushLyricOffset(metadata: MediaMetadata) { lyricManager.flushUserOffset(metadata) }
-
-    /** 当前歌曲的用户歌词偏移（毫秒） */
     val lyricOffset: StateFlow<Long> = lyricManager.lyricOffsetMs
 
-    fun setLyricOffset(metadata: MediaMetadata, offsetMs: Long) {
-        lyricManager.setUserOffset(metadata, offsetMs)
-    }
-
-    // ==================== 多源歌词匹配 ====================
+    // ==================== 歌词手动匹配 ====================
 
     private val _lyricMatchState = MutableStateFlow<LyricMatchUiState>(LyricMatchUiState.Idle)
     val lyricMatchState: StateFlow<LyricMatchUiState> = _lyricMatchState.asStateFlow()
 
     private var lyricMatchJob: Job? = null
 
-    fun searchLyricMatches(
+    fun searchLyricCandidates(
         metadata: MediaMetadata,
+        source: LyricCandidateSource,
         keyword: String,
-        sources: Set<LyricMatchSource> = LyricMatchSource.entries.toSet(),
     ) {
         lyricMatchJob?.cancel()
         _lyricMatchState.value = LyricMatchUiState.Loading
         lyricMatchJob = viewModelScope.launch {
-            val request = LyricMatchRequest(
-                keyword = keyword.trim().ifBlank {
-                    "${metadata.title} ${metadata.artists.firstOrNull()?.name.orEmpty()}".trim()
-                },
-                manualSearch = true,
-                trackName = metadata.title,
-                artistName = metadata.artists.joinToString(" / ") { it.name },
-                albumName = metadata.album.title,
-                durationMs = metadata.duration,
-                preferWordTimed = true,
-                sources = sources,
-            )
             _lyricMatchState.value = try {
-                LyricMatchUiState.Success(lyricMatcher.matchLyrics(request) { results ->
-                    _lyricMatchState.value = LyricMatchUiState.Success(results, searching = true)
-                })
+                val keywordOrDefault = keyword.trim().ifBlank {
+                    "${metadata.title} ${metadata.artists.firstOrNull()?.name.orEmpty()}".trim()
+                }
+                LyricMatchUiState.Success(
+                    lyricManager.searchLyricCandidates(metadata, source, keywordOrDefault),
+                )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Timber.tag("PlayerViewModel").w(e, "Lyric match failed")
+                Timber.tag("PlayerViewModel").w(e, "Lyric candidate search failed")
                 LyricMatchUiState.Error(e.message ?: "搜索失败")
             }
         }
@@ -244,9 +177,21 @@ class PlayerViewModel @Inject constructor(
         _lyricMatchState.value = LyricMatchUiState.Idle
     }
 
-    suspend fun getQQSongId(metadataId: Long): String? {
-        return qqSongRepository.getQQSong(metadataId.toString()).firstOrNull()?.qid
+    suspend fun applyManualLyricMatch(metadata: MediaMetadata, candidate: LyricSearchCandidate) {
+        lyricManager.setManualMatch(metadata, candidate)
     }
+
+    suspend fun clearManualLyricMatch(metadata: MediaMetadata) {
+        lyricManager.clearManualMatch(metadata)
+    }
+
+    fun clearCurrentManualLyricMatch(metadata: MediaMetadata) {
+        viewModelScope.launch {
+            lyricManager.clearManualMatch(metadata)
+        }
+    }
+
+    suspend fun getManualLyricMatch(metadata: MediaMetadata) = lyricManager.getManualMatch(metadata)
 
 
 

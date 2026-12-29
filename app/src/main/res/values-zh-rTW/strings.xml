@@ -5,6 +5,7 @@
     <string name="lyrics_secondary_off">關閉</string>
     <string name="lyrics_source_control">歌詞來源：%1$s，點按選擇歌詞</string>
     <string name="lyrics_source_custom">自訂</string>
+    <string name="lyrics_source_local">本機</string>
     <string name="lyrics_source_loading">載入中</string>
     <string name="lyrics_source_unknown">歌詞</string>
     <string name="loudness_normalization">響度均衡</string>
@@ -715,4 +716,27 @@
     <string name="artist_all_albums_count">全部 %1$d 張專輯</string>
     <string name="artist_all_albums">全部專輯</string>
     <string name="artist_albums_empty">暫無專輯</string>
+    <string name="lyrics_source_self">跟隨歌曲來源</string>
+    <string name="lyrics_source_advanced_title">歌詞來源與匹配</string>
+    <string name="lyrics_source_advanced_summary">來源偏好、來源順序、格式優先級、AMLL TTML 與本機歌詞庫</string>
+    <string name="lyrics_source_order">來源順序</string>
+    <string name="lyrics_format_order">格式優先級</string>
+    <string name="lyrics_smart_online">自動模式優先線上</string>
+    <string name="lyrics_enable_online_ttml">AMLL TTML 線上升級</string>
+    <string name="lyrics_amll_server">AMLL 鏡像模板</string>
+    <string name="lyrics_amll_server_hint">可選鏡像網址，支援平台目錄和歌曲 ID 佔位符</string>
+    <string name="lyrics_local_repo">本機歌詞庫</string>
+    <string name="lyrics_local_repo_enabled">啟用本機歌詞庫</string>
+    <string name="lyrics_local_repo_add">新增目錄</string>
+    <string name="lyrics_local_repo_empty">尚未選擇目錄</string>
+    <string name="lyrics_move_up">上移</string>
+    <string name="lyrics_move_down">下移</string>
+    <string name="lyrics_remove">移除</string>
+    <string name="lyrics_match_best">最佳</string>
+    <string name="lyrics_match_auto">自動匹配</string>
+    <string name="lyrics_match_tag_name">歌名</string>
+    <string name="lyrics_match_tag_artist">歌手</string>
+    <string name="lyrics_match_tag_duration">時長</string>
+    <string name="lyrics_match_clear">清除手動匹配</string>
+    <string name="more_action_edit_lyrics">匹配歌詞</string>
 </resources>
